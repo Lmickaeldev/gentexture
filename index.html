@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PBR Texture Generator Local - Optimisé</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg: #0f1115;
+            --panel: #171a21;
+            --panel-2: #1d212b;
+            --border: #2b3140;
+            --text: #eef2ff;
+            --muted: #9aa4b2;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --success: #22c55e;
+            --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+            --radius: 14px;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: linear-gradient(180deg, #0f1115 0%, #090b0f 100%);
+            color: var(--text);
+        }
+
+        header {
+            padding: 22px 16px;
+            text-align: center;
+            background: rgba(23, 26, 33, 0.9);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            backdrop-filter: blur(10px);
+        }
+
+        header h1 {
+            margin: 0 0 8px;
+            font-size: 28px;
+        }
+
+        header p {
+            margin: 0;
+            color: var(--muted);
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .topbar {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 18px;
+            margin-bottom: 24px;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 18px;
+            box-shadow: var(--shadow);
+        }
+
+        .panel h2 {
+            margin-top: 0;
+            margin-bottom: 14px;
+            font-size: 20px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 10px;
+        }
+
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 14px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            background: var(--panel-2);
+            padding: 12px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+        }
+
+        label {
+            font-size: 14px;
+            color: var(--text);
+            font-weight: 600;
+        }
+
+        input[type="range"],
+        input[type="number"],
+        input[type="file"],
+        input[type="color"],
+        select {
+            width: 100%;
+        }
+
+        input[type="range"] {
+            accent-color: var(--primary);
+        }
+
+        input[type="file"],
+        select,
+        input[type="color"] {
+            background: #0e1117;
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 8px;
+            border-radius: 8px;
+        }
+
+        button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 11px 15px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s ease;
+        }
+
+        button:hover {
+            background: var(--primary-hover);
+            transform: translateY(-1px);
+        }
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        .actions .secondary {
+            background: #334155;
+        }
+
+        .actions .secondary:hover {
+            background: #475569;
+        }
+
+        .actions .success {
+            background: var(--success);
+        }
+
+        .actions .success:hover {
+            background: #16a34a;
+        }
+
+        .maps-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 18px;
+        }
+
+        .map-card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 14px;
+            box-shadow: var(--shadow);
+        }
+
+        .map-card h3 {
+            margin-top: 0;
+            margin-bottom: 12px;
+            font-size: 18px;
+        }
+
+        canvas {
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            background: #05070b;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            display: block;
+            margin-bottom: 12px;
+            image-rendering: auto;
+        }
+
+        .hint {
+            color: var(--muted);
+            font-size: 13px;
+            margin-top: 10px;
+            line-height: 1.5;
+        }
+
+        .small {
+            font-size: 12px;
+            color: var(--muted);
+            margin-top: 18px;
+            line-height: 1.5;
+        }
+
+        .status {
+            margin-top: 12px;
+            font-size: 13px;
+            color: #93c5fd;
+        }
+
+        .two-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <h1>Générateur local de textures PBR</h1>
+        <p>Diffuse / Normal / Specular / Occlusion / Emission - version optimisée qualité</p>
+    </header>
+
+    <div class="container">
+        <div class="topbar">
+            <div class="panel">
+                <h2>Image source</h2>
+
+                <div class="controls">
+                    <div class="control-group">
+                        <label for="upload">Choisir une image</label>
+                        <input type="file" id="upload" accept="image/*" />
+                    </div>
+
+                    <div class="control-group">
+                        <label for="sizeSelect">Taille de sortie</label>
+                        <select id="sizeSelect">
+                            <option value="512">512x512</option>
+                            <option value="1024" selected>1024x1024</option>
+                            <option value="2048">2048x2048</option>
+                            <option value="4096">4096x4096</option>
+                        </select>
+                    </div>
+
+                    <div class="control-group">
+                        <label for="normalStrength">Force normal map : <span id="normalStrengthValue">3.0</span></label>
+                        <input type="range" id="normalStrength" min="0.2" max="12" step="0.1" value="3" />
+                    </div>
+
+                    <div class="control-group">
+                        <label for="normalDetailBoost">Boost détail normal : <span
+                                id="normalDetailBoostValue">1.5</span></label>
+                        <input type="range" id="normalDetailBoost" min="0.5" max="4" step="0.1" value="1.5" />
+                    </div>
+
+                    <div class="control-group">
+                        <label for="specContrast">Contraste specular : <span id="specContrastValue">1.4</span></label>
+                        <input type="range" id="specContrast" min="0.2" max="4" step="0.1" value="1.4" />
+                    </div>
+
+                    <div class="control-group">
+                        <label for="metalBias">Bias métal : <span id="metalBiasValue">0.55</span></label>
+                        <input type="range" id="metalBias" min="0" max="1" step="0.01" value="0.55" />
+                    </div>
+
+                    <div class="control-group">
+                        <label for="glossBoost">Boost gloss : <span id="glossBoostValue">1.2</span></label>
+                        <input type="range" id="glossBoost" min="0.2" max="3" step="0.1" value="1.2" />
+                    </div>
+
+                    <div class="control-group">
+                        <label for="aoStrength">Force occlusion : <span id="aoStrengthValue">1.8</span></label>
+                        <input type="range" id="aoStrength" min="0.2" max="6" step="0.1" value="1.8" />
+                    </div>
+
+                    <div class="control-group">
+                        <label for="aoBlur">Flou occlusion : <span id="aoBlurValue">1</span></label>
+                        <input type="range" id="aoBlur" min="0" max="4" step="1" value="1" />
+                    </div>
+
+                    <div class="control-group">
+                        <label for="emissionThreshold">Seuil emission : <span
+                                id="emissionThresholdValue">140</span></label>
+                        <input type="range" id="emissionThreshold" min="0" max="255" step="1" value="140" />
+                    </div>
+
+                    <div class="control-group">
+                        <label for="emissionBoost">Boost emission : <span id="emissionBoostValue">2.2</span></label>
+                        <input type="range" id="emissionBoost" min="0.5" max="8" step="0.1" value="2.2" />
+                    </div>
+
+                    <div class="control-group">
+                        <label for="emissionColor">Couleur emission</label>
+                        <input type="color" id="emissionColor" value="#ff00dd" />
+                    </div>
+
+                    <div class="control-group">
+                        <label for="autoGenerate">Génération auto</label>
+                        <select id="autoGenerate">
+                            <option value="on" selected>Activée</option>
+                            <option value="off">Désactivée</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="actions">
+                    <button id="generateBtn">Générer les maps</button>
+                    <button id="downloadAllBtn" class="success">Télécharger toutes les maps</button>
+                    <button id="resetBtn" class="secondary">Réinitialiser les réglages</button>
+                </div>
+
+                <div class="status" id="statusText">En attente d'une image...</div>
+
+                <p class="hint">
+                    Cette version améliore nettement le rendu grâce à une normal map en Sobel, une specular/gloss plus
+                    crédible, une AO moins bruitée et une emission plus propre pour les néons.
+                </p>
+            </div>
+        </div>
+
+        <div class="maps-grid">
+            <div class="map-card">
+                <h3>Source / Diffuse</h3>
+                <canvas id="diffuseCanvas" width="1024" height="1024"></canvas>
+                <div class="two-actions">
+                    <button onclick="downloadCanvas('diffuseCanvas', 'texture_diffuse.png')">Télécharger
+                        Diffuse</button>
+                </div>
+            </div>
+
+            <div class="map-card">
+                <h3>Normal</h3>
+                <canvas id="normalCanvas" width="1024" height="1024"></canvas>
+                <div class="two-actions">
+                    <button onclick="downloadCanvas('normalCanvas', 'texture_normal.png')">Télécharger Normal</button>
+                </div>
+            </div>
+
+            <div class="map-card">
+                <h3>Specular / Gloss</h3>
+                <canvas id="specCanvas" width="1024" height="1024"></canvas>
+                <div class="two-actions">
+                    <button onclick="downloadCanvas('specCanvas', 'texture_specular_gloss.png')">Télécharger
+                        Spec/Gloss</button>
+                </div>
+            </div>
+
+            <div class="map-card">
+                <h3>Occlusion</h3>
+                <canvas id="aoCanvas" width="1024" height="1024"></canvas>
+                <div class="two-actions">
+                    <button onclick="downloadCanvas('aoCanvas', 'texture_occlusion.png')">Télécharger Occlusion</button>
+                </div>
+            </div>
+
+            <div class="map-card">
+                <h3>Emission</h3>
+                <canvas id="emissionCanvas" width="1024" height="1024"></canvas>
+                <div class="two-actions">
+                    <button onclick="downloadCanvas('emissionCanvas', 'texture_emission.png')">Télécharger
+                        Emission</button>
+                </div>
+            </div>
+        </div>
+
+        <p class="small">
+            Astuce : pour les skins avec néons, baisse le seuil emission et augmente légèrement le boost emission.
+            Pour les textures métal/bois, monte un peu le bias métal et garde un contraste specular modéré.
+        </p>
+    </div>
+
+    <script>
+        const upload = document.getElementById("upload");
+        const generateBtn = document.getElementById("generateBtn");
+        const downloadAllBtn = document.getElementById("downloadAllBtn");
+        const resetBtn = document.getElementById("resetBtn");
+        const sizeSelect = document.getElementById("sizeSelect");
+        const autoGenerateSelect = document.getElementById("autoGenerate");
+        const statusText = document.getElementById("statusText");
+
+        const normalStrengthInput = document.getElementById("normalStrength");
+        const normalDetailBoostInput = document.getElementById("normalDetailBoost");
+        const specContrastInput = document.getElementById("specContrast");
+        const metalBiasInput = document.getElementById("metalBias");
+        const glossBoostInput = document.getElementById("glossBoost");
+        const aoStrengthInput = document.getElementById("aoStrength");
+        const aoBlurInput = document.getElementById("aoBlur");
+        const emissionThresholdInput = document.getElementById("emissionThreshold");
+        const emissionBoostInput = document.getElementById("emissionBoost");
+        const emissionColorInput = document.getElementById("emissionColor");
+
+        const normalStrengthValue = document.getElementById("normalStrengthValue");
+        const normalDetailBoostValue = document.getElementById("normalDetailBoostValue");
+        const specContrastValue = document.getElementById("specContrastValue");
+        const metalBiasValue = document.getElementById("metalBiasValue");
+        const glossBoostValue = document.getElementById("glossBoostValue");
+        const aoStrengthValue = document.getElementById("aoStrengthValue");
+        const aoBlurValue = document.getElementById("aoBlurValue");
+        const emissionThresholdValue = document.getElementById("emissionThresholdValue");
+        const emissionBoostValue = document.getElementById("emissionBoostValue");
+
+        const diffuseCanvas = document.getElementById("diffuseCanvas");
+        const normalCanvas = document.getElementById("normalCanvas");
+        const specCanvas = document.getElementById("specCanvas");
+        const aoCanvas = document.getElementById("aoCanvas");
+        const emissionCanvas = document.getElementById("emissionCanvas");
+
+        const diffuseCtx = diffuseCanvas.getContext("2d", { willReadFrequently: true });
+        const normalCtx = normalCanvas.getContext("2d", { willReadFrequently: true });
+        const specCtx = specCanvas.getContext("2d", { willReadFrequently: true });
+        const aoCtx = aoCanvas.getContext("2d", { willReadFrequently: true });
+        const emissionCtx = emissionCanvas.getContext("2d", { willReadFrequently: true });
+
+        let sourceImage = null;
+
+        function clamp(value, min, max) {
+            return Math.max(min, Math.min(max, value));
+        }
+
+        function lerp(a, b, t) {
+            return a + (b - a) * t;
+        }
+
+        function rgbToGrayscale(r, g, b) {
+            return 0.299 * r + 0.587 * g + 0.114 * b;
+        }
+
+        function hexToRgb(hex) {
+            const clean = hex.replace("#", "");
+            const bigint = parseInt(clean, 16);
+            return {
+                r: (bigint >> 16) & 255,
+                g: (bigint >> 8) & 255,
+                b: bigint & 255
+            };
+        }
+
+        function updateLabels() {
+            normalStrengthValue.textContent = normalStrengthInput.value;
+            normalDetailBoostValue.textContent = normalDetailBoostInput.value;
+            specContrastValue.textContent = specContrastInput.value;
+            metalBiasValue.textContent = metalBiasInput.value;
+            glossBoostValue.textContent = glossBoostInput.value;
+            aoStrengthValue.textContent = aoStrengthInput.value;
+            aoBlurValue.textContent = aoBlurInput.value;
+            emissionThresholdValue.textContent = emissionThresholdInput.value;
+            emissionBoostValue.textContent = emissionBoostInput.value;
+        }
+
+        function updateStatus(message) {
+            statusText.textContent = message;
+        }
+
+        function shouldAutoGenerate() {
+            return autoGenerateSelect.value === "on";
+        }
+
+        function setCanvasSize(size) {
+            [diffuseCanvas, normalCanvas, specCanvas, aoCanvas, emissionCanvas].forEach((canvas) => {
+                canvas.width = size;
+                canvas.height = size;
+            });
+        }
+
+        function clearAllCanvases() {
+            [diffuseCtx, normalCtx, specCtx, aoCtx, emissionCtx].forEach((ctx) => {
+                ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+            });
+        }
+
+        function drawSourceToDiffuse() {
+            if (!sourceImage) return;
+
+            const canvas = diffuseCanvas;
+            const ctx = diffuseCtx;
+            const size = canvas.width;
+
+            ctx.clearRect(0, 0, size, size);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = "high";
+
+            const iw = sourceImage.width;
+            const ih = sourceImage.height;
+            const scale = Math.min(size / iw, size / ih);
+            const drawW = iw * scale;
+            const drawH = ih * scale;
+            const dx = (size - drawW) / 2;
+            const dy = (size - drawH) / 2;
+
+            ctx.fillStyle = "#000";
+            ctx.fillRect(0, 0, size, size);
+            ctx.drawImage(sourceImage, dx, dy, drawW, drawH);
+        }
+
+        function getImageData(ctx) {
+            return ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height);
+        }
+
+        function setImageData(ctx, imageData) {
+            ctx.putImageData(imageData, 0, 0);
+        }
+
+        function buildGrayArray(imageData) {
+            const data = imageData.data;
+            const gray = new Float32Array(imageData.width * imageData.height);
+
+            for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+                gray[j] = rgbToGrayscale(data[i], data[i + 1], data[i + 2]) / 255;
+            }
+
+            return gray;
+        }
+
+        function getGrayAt(gray, width, height, x, y) {
+            x = clamp(x, 0, width - 1);
+            y = clamp(y, 0, height - 1);
+            return gray[y * width + x];
+        }
+
+        function blurGrayArray(gray, width, height, radius = 1) {
+            if (radius <= 0) return gray;
+
+            let temp = new Float32Array(gray.length);
+            let out = new Float32Array(gray.length);
+
+            for (let y = 0; y < height; y++) {
+                for (let x = 0; x < width; x++) {
+                    let sum = 0;
+                    let count = 0;
+                    for (let k = -radius; k <= radius; k++) {
+                        const xx = clamp(x + k, 0, width - 1);
+                        sum += gray[y * width + xx];
+                        count++;
+                    }
+                    temp[y * width + x] = sum / count;
+                }
+            }
+
+            for (let y = 0; y < height; y++) {
+                for (let x = 0; x < width; x++) {
+                    let sum = 0;
+                    let count = 0;
+                    for (let k = -radius; k <= radius; k++) {
+                        const yy = clamp(y + k, 0, height - 1);
+                        sum += temp[yy * width + x];
+                        count++;
+                    }
+                    out[y * width + x] = sum / count;
+                }
+            }
+
+            return out;
+        }
+
+        function buildHighPass(gray, width, height, detailBoost) {
+            const blurred = blurGrayArray(gray, width, height, 2);
+            const out = new Float32Array(gray.length);
+
+            for (let i = 0; i < gray.length; i++) {
+                out[i] = clamp(0.5 + (gray[i] - blurred[i]) * detailBoost, 0, 1);
+            }
+
+            return out;
+        }
+
+        function generateNormalMap() {
+            const src = getImageData(diffuseCtx);
+            const width = src.width;
+            const height = src.height;
+            const dst = normalCtx.createImageData(width, height);
+
+            const gray = buildGrayArray(src);
+            const detailBoost = parseFloat(normalDetailBoostInput.value);
+            const detailGray = buildHighPass(gray, width, height, detailBoost);
+            const strength = parseFloat(normalStrengthInput.value);
+
+            function sobelAt(x, y) {
+                const tl = getGrayAt(detailGray, width, height, x - 1, y - 1);
+                const tc = getGrayAt(detailGray, width, height, x, y - 1);
+                const tr = getGrayAt(detailGray, width, height, x + 1, y - 1);
+                const ml = getGrayAt(detailGray, width, height, x - 1, y);
+                const mr = getGrayAt(detailGray, width, height, x + 1, y);
+                const bl = getGrayAt(detailGray, width, height, x - 1, y + 1);
+                const bc = getGrayAt(detailGray, width, height, x, y + 1);
+                const br = getGrayAt(detailGray, width, height, x + 1, y + 1);
+
+                const dx = (tr + 2 * mr + br) - (tl + 2 * ml + bl);
+                const dy = (bl + 2 * bc + br) - (tl + 2 * tc + tr);
+
+                return { dx, dy };
+            }
+
+            for (let y = 0; y < height; y++) {
+                for (let x = 0; x < width; x++) {
+                    const { dx, dy } = sobelAt(x, y);
+
+                    let nx = -dx * strength;
+                    let ny = -dy * strength;
+                    let nz = 1.0;
+
+                    const len = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+                    nx /= len;
+                    ny /= len;
+                    nz /= len;
+
+                    const i = (y * width + x) * 4;
+                    dst.data[i] = Math.round((nx * 0.5 + 0.5) * 255);
+                    dst.data[i + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+                    dst.data[i + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+                    dst.data[i + 3] = 255;
+                }
+            }
+
+            setImageData(normalCtx, dst);
+        }
+
+        function generateSpecularGlossMap() {
+            const src = getImageData(diffuseCtx);
+            const width = src.width;
+            const height = src.height;
+            const dst = specCtx.createImageData(width, height);
+            const data = src.data;
+
+            const contrast = parseFloat(specContrastInput.value);
+            const metalBias = parseFloat(metalBiasInput.value);
+            const glossBoost = parseFloat(glossBoostInput.value);
+
+            for (let i = 0; i < data.length; i += 4) {
+                const r = data[i];
+                const g = data[i + 1];
+                const b = data[i + 2];
+                const a = data[i + 3];
+
+                const gray = rgbToGrayscale(r, g, b) / 255;
+
+                const maxC = Math.max(r, g, b) / 255;
+                const minC = Math.min(r, g, b) / 255;
+                const sat = maxC === 0 ? 0 : (maxC - minC) / maxC;
+
+                const isBright = gray > metalBias ? 1 : 0;
+                const metalLike = clamp(lerp(gray, isBright, 0.6) * (1 - sat * 0.45), 0, 1);
+
+                let spec = ((metalLike - 0.5) * contrast) + 0.5;
+                spec = clamp(spec, 0.04, 1.0);
+
+                let gloss = clamp((gray * 0.7 + (1 - sat) * 0.3) * glossBoost, 0, 1);
+
+                // néons et zones très lumineuses
+                if (gray > 0.75 && sat > 0.2) {
+                    spec = clamp(spec + 0.25, 0, 1);
+                    gloss = clamp(gloss + 0.25, 0, 1);
+                }
+
+                const v = Math.round(spec * 255);
+                const glossA = Math.round(gloss * 255);
+
+                dst.data[i] = v;
+                dst.data[i + 1] = v;
+                dst.data[i + 2] = v;
+                dst.data[i + 3] = a === 0 ? 0 : glossA;
+            }
+
+            setImageData(specCtx, dst);
+        }
+
+        function generateAOMap() {
+            const src = getImageData(diffuseCtx);
+            const width = src.width;
+            const height = src.height;
+            const dst = aoCtx.createImageData(width, height);
+
+            let gray = buildGrayArray(src);
+            const blurRadius = parseInt(aoBlurInput.value, 10);
+            gray = blurGrayArray(gray, width, height, blurRadius);
+
+            const aoStrength = parseFloat(aoStrengthInput.value);
+
+            for (let y = 0; y < height; y++) {
+                for (let x = 0; x < width; x++) {
+                    const center = getGrayAt(gray, width, height, x, y);
+
+                    let occlusion = 0;
+                    let samples = 0;
+
+                    for (let oy = -2; oy <= 2; oy++) {
+                        for (let ox = -2; ox <= 2; ox++) {
+                            if (ox === 0 && oy === 0) continue;
+                            const neighbor = getGrayAt(gray, width, height, x + ox, y + oy);
+                            occlusion += Math.max(0, neighbor - center);
+                            samples++;
+                        }
+                    }
+
+                    let ao = 1 - clamp((occlusion / samples) * aoStrength * 1.5, 0, 1);
+                    ao = Math.pow(ao, 0.9);
+
+                    const v = Math.round(ao * 255);
+                    const i = (y * width + x) * 4;
+
+                    dst.data[i] = v;
+                    dst.data[i + 1] = v;
+                    dst.data[i + 2] = v;
+                    dst.data[i + 3] = 255;
+                }
+            }
+
+            setImageData(aoCtx, dst);
+        }
+
+        function generateEmissionMap() {
+            const src = getImageData(diffuseCtx);
+            const width = src.width;
+            const height = src.height;
+            const dst = emissionCtx.createImageData(width, height);
+            const data = src.data;
+
+            const threshold = parseInt(emissionThresholdInput.value, 10);
+            const boost = parseFloat(emissionBoostInput.value);
+            const emissionColor = hexToRgb(emissionColorInput.value);
+
+            for (let i = 0; i < data.length; i += 4) {
+                const r = data[i];
+                const g = data[i + 1];
+                const b = data[i + 2];
+                const a = data[i + 3];
+
+                const gray = rgbToGrayscale(r, g, b);
+
+                if (gray >= threshold) {
+                    const normalized = (gray - threshold) / Math.max(1, 255 - threshold);
+                    const factor = clamp(Math.pow(normalized, 0.7) * boost, 0, 1.5);
+
+                    dst.data[i] = Math.round(clamp(emissionColor.r * factor, 0, 255));
+                    dst.data[i + 1] = Math.round(clamp(emissionColor.g * factor, 0, 255));
+                    dst.data[i + 2] = Math.round(clamp(emissionColor.b * factor, 0, 255));
+                    dst.data[i + 3] = a;
+                } else {
+                    dst.data[i] = 0;
+                    dst.data[i + 1] = 0;
+                    dst.data[i + 2] = 0;
+                    dst.data[i + 3] = a;
+                }
+            }
+
+            setImageData(emissionCtx, dst);
+        }
+
+        function generateAllMaps() {
+            if (!sourceImage) {
+                alert("Charge une image d'abord.");
+                return;
+            }
+
+            updateStatus("Génération en cours...");
+            drawSourceToDiffuse();
+
+            setTimeout(() => {
+                generateNormalMap();
+                generateSpecularGlossMap();
+                generateAOMap();
+                generateEmissionMap();
+                updateStatus("Maps générées avec succès.");
+            }, 10);
+        }
+
+        function scheduleAutoGenerate() {
+            if (!sourceImage || !shouldAutoGenerate()) return;
+            generateAllMaps();
+        }
+
+        function downloadCanvas(canvasId, filename) {
+            const canvas = document.getElementById(canvasId);
+            const link = document.createElement("a");
+            link.download = filename;
+            link.href = canvas.toDataURL("image/png");
+            link.click();
+        }
+
+        function resetControls() {
+            normalStrengthInput.value = 3;
+            normalDetailBoostInput.value = 1.5;
+            specContrastInput.value = 1.4;
+            metalBiasInput.value = 0.55;
+            glossBoostInput.value = 1.2;
+            aoStrengthInput.value = 1.8;
+            aoBlurInput.value = 1;
+            emissionThresholdInput.value = 140;
+            emissionBoostInput.value = 2.2;
+            emissionColorInput.value = "#ff00dd";
+            sizeSelect.value = "1024";
+            autoGenerateSelect.value = "on";
+
+            updateLabels();
+            setCanvasSize(parseInt(sizeSelect.value, 10));
+
+            if (sourceImage) {
+                generateAllMaps();
+            }
+        }
+
+        updateLabels();
+        setCanvasSize(parseInt(sizeSelect.value, 10));
+
+        upload.addEventListener("change", (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            updateStatus("Chargement de l'image...");
+
+            const reader = new FileReader();
+            reader.onload = function (event) {
+                const img = new Image();
+                img.onload = function () {
+                    sourceImage = img;
+                    drawSourceToDiffuse();
+                    updateStatus("Image chargée. Génération prête.");
+                    if (shouldAutoGenerate()) {
+                        generateAllMaps();
+                    }
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        sizeSelect.addEventListener("change", () => {
+            setCanvasSize(parseInt(sizeSelect.value, 10));
+            if (sourceImage) {
+                drawSourceToDiffuse();
+                scheduleAutoGenerate();
+            } else {
+                clearAllCanvases();
+            }
+        });
+
+        [
+            normalStrengthInput,
+            normalDetailBoostInput,
+            specContrastInput,
+            metalBiasInput,
+            glossBoostInput,
+            aoStrengthInput,
+            aoBlurInput,
+            emissionThresholdInput,
+            emissionBoostInput,
+            emissionColorInput,
+            autoGenerateSelect
+        ].forEach(input => {
+            input.addEventListener("input", () => {
+                updateLabels();
+                scheduleAutoGenerate();
+            });
+            input.addEventListener("change", () => {
+                updateLabels();
+                scheduleAutoGenerate();
+            });
+        });
+
+        generateBtn.addEventListener("click", generateAllMaps);
+
+        downloadAllBtn.addEventListener("click", () => {
+            downloadCanvas("diffuseCanvas", "texture_diffuse.png");
+            setTimeout(() => downloadCanvas("normalCanvas", "texture_normal.png"), 120);
+            setTimeout(() => downloadCanvas("specCanvas", "texture_specular_gloss.png"), 240);
+            setTimeout(() => downloadCanvas("aoCanvas", "texture_occlusion.png"), 360);
+            setTimeout(() => downloadCanvas("emissionCanvas", "texture_emission.png"), 480);
+        });
+
+        resetBtn.addEventListener("click", resetControls);
+    </script>
+</body>
+
+</html>
